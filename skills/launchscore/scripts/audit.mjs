@@ -53,6 +53,20 @@ const head = (n) => lines.slice(0, n).join("\n");
 const prose = readme.replace(/```[\s\S]*?```/g, "").replace(/<!--[\s\S]*?-->/g, "");
 const words = prose.split(/\s+/).filter((w) => /\w/.test(w)).length;
 const headings = [...readme.matchAll(/^#{1,4}\s+(.+)$/gm)].map((m) => m[1].toLowerCase());
+if (readmeName && /\.rst$/i.test(readmeName)) {
+  for (let i = 0; i < lines.length - 1; i++) {
+    const title = lines[i].trim();
+    const underline = lines[i + 1].trim();
+    if (
+      title &&
+      /^([=\-~^"'*])\1+$/.test(underline) &&
+      underline.length >= title.length &&
+      !/^([=\-~^"'*])\1+$/.test(title)
+    ) {
+      headings.push(title.toLowerCase());
+    }
+  }
+}
 const hasHeading = (re) => headings.some((h) => re.test(h));
 
 // ---------- checks ----------
