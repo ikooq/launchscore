@@ -67,5 +67,24 @@ try {
   }
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 
+// A real RST section heading counts; its bare title does not.
+const rstHeadingDir = mkdtempSync(join(root, ".launchscore-rst-heading-"));
+try {
+  for (const [title, expected] of [["Usage\n-----", "pass"], ["Usage", "fail"]]) {
+    writeFileSync(join(rstHeadingDir, "README.rst"),
+      "Small fixture\n\n" + title + "\n\nRun the tool with a local input.\n");
+    const { checks } = JSON.parse(execFileSync(process.execPath,
+      [audit, rstHeadingDir, "--json", "--no-write"], { encoding: "utf8" }));
+    const actual = checks.find((check) => check.id === "examples").status;
+    if (actual !== expected) {
+      failed = true;
+      console.error(`FAIL rst heading: ${actual}, expected ${expected}`);
+    } else console.log(`ok rst heading: ${actual}`);
+  }
+} finally {
+  if (dirname(rstHeadingDir) !== root) throw new Error("Unexpected fixture directory");
+  rmSync(rstHeadingDir, { recursive: true, force: true });
+}
+
 if (failed) process.exit(1);
 console.log("smoke test passed");
