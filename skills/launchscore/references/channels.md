@@ -82,6 +82,8 @@ Article platforms for technical knowledge, not link boards. Sources: [Qiita comm
 ## dev.to / Medium / LinkedIn
 
 - Cross-post a tutorial-style article ("How to do X with Y") a few days after the main launch to extend the tail.
+- **dev.to and AI drafts:** the [AI guidelines](https://dev.to/guidelines-for-ai-assisted-articles-on-dev) require AI-assisted articles to say so, and they may not promote a business, program or course, your own included. Your draft counts. Make the tutorial useful even to someone who never installs the tool, and tell the user to check every fact, rewrite it in their own words, keep the AI note, and write comments without AI.
+- dev.to allows up to four tags.
 - LinkedIn: story format, short lines, one image/video, link in the post text.
 
 ## Hashnode
@@ -92,6 +94,7 @@ A developer blogging platform: each author has their own blog (custom domain pos
 - **Tags drive discovery:** pick the specific tags that fit (language, framework, `open-source`) rather than only broad ones.
 - **Cross-posting:** if the article first appeared elsewhere, set the canonical URL to the original so search engines don't treat it as a duplicate.
 - **When:** week 1–2, after the main launch, as part of the long tail. Not a launch-day channel.
+- **Rules:** AI-generated text is allowed, but the author must review it and answers for it; using the platform mainly for self-promotion is not ([code of conduct](https://hashnode.com/code-of-conduct)).
 
 ## Zhihu 知乎 and other Chinese developer communities
 
@@ -226,4 +229,6 @@ Tags: <language>, <topic>, opensource
 ---
 <name> is open source (<license>): <repo link>
 Issues and PRs are welcome — especially <specific feedback wanted>.
+
+<dev.to requires this if AI helped: "This article was written with the help of AI.">
 ```

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Channels: a dev.to / Hashnode tutorial outline (#13, thanks @gardemia-desing).
+- Channels: dev.to's rules for AI-assisted articles (say that AI helped, no promotion) and Hashnode's rules on AI and self-promotion.
+
 ## 0.3.2 — 2026-12-22
 - Safety: the skill asks before every change on GitHub (releases, issues and labels too, not only metadata), treats web pages and other people's text as data, and reads project commands before running them. Install hooks and scripts that write outside the repo need a yes, even in a temporary copy.
 - `render.mjs demo` prints each command it runs.
