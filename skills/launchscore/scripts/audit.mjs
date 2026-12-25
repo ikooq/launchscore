@@ -44,9 +44,62 @@ function run(cmd, cmdArgs) {
   return execFileSync(cmd, cmdArgs, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 20000 }).trim();
 }
 
+// The checks read Markdown. Rewrite the parts of reStructuredText they look at (code, images, links)
+// and drop what a reader never sees (options, comments, definitions), so "in the first 40 lines"
+// means what is on the page. Headings are handled below.
+function rstToMarkdown(text) {
+  const out = text.split("\n");
+  const indent = (l) => l.match(/^\s*/)[0].length;
+  const bodyEnd = (i, base) => { // index after the last line indented deeper than `base`
+    let end = i;
+    for (let j = i; j < out.length && (!out[j].trim() || indent(out[j]) > base); j++) if (out[j].trim()) end = j + 1;
+    return end;
+  };
+  const hidden = new Set();
+  const blank = (from, to) => { for (let j = from; j < to; j++) { out[j] = ""; hidden.add(j); } };
+  const fence = (open, end) => { hidden.delete(open); out[open] = "```"; if (end < out.length) out[end] = "```"; else out.push("```"); };
+  const images = {};
+  for (let i = 0; i < out.length; i++) {
+    const line = out[i], base = indent(line);
+    const directive = line.match(/^\s*\.\.\s+(?:\|([^|]+)\|\s+)?([\w-]+)::\s*(.*)$/);
+    if (directive) {
+      const [, name, type, arg] = directive;
+      let body = i + 1;
+      const options = {};
+      for (let m; (m = out[body]?.match(/^\s+:([\w-]+):\s*(.*)$/)); body++) options[m[1]] = m[2].trim();
+      if (/^(code|code-block|sourcecode)$/.test(type)) {
+        const end = bodyEnd(body, base);
+        blank(i, body);
+        if (end > body) { fence(i, end); i = end; }
+      } else if (/^(image|figure)$/.test(type)) {
+        const size = ["width", "height"].filter((k) => /^\d+(px)?$/.test(options[k] ?? "")).map((k) => ` ${k}="${options[k]}"`).join("");
+        const image = size ? `<img src="${arg.trim()}"${size}>` : `![${options.alt ?? ""}](${arg.trim()})`;
+        blank(i, body);
+        if (name) images[name] = image; else { out[i] = image; hidden.delete(i); }
+      } else if (type === "raw") {
+        blank(i, body);
+        i = bodyEnd(body, base) - 1;
+      } else blank(i, body); // note::, contents:: … keep the text below
+    } else if (/^\s*\.\.(\s|$)/.test(line)) { // link target or comment
+      const end = bodyEnd(i + 1, base);
+      blank(i, /^\s*\.\.\s+[_[]/.test(line) ? i + 1 : Math.max(i + 1, end));
+    } else if (/^:[\w -]+:(\s|$)/.test(line)) { // field list: ":Version: 1.0"
+      blank(i, bodyEnd(i + 1, base) || i + 1);
+    } else if (/::\s*$/.test(line) && out[i + 1]?.trim() === "") {
+      const end = bodyEnd(i + 1, base);
+      if (end > i + 1) { out[i] = line.replace(/::\s*$/, ":"); fence(i + 1, end); i = end; }
+    }
+  }
+  return out.filter((_, i) => !hidden.has(i)).join("\n")
+    .replace(/\|([^|\n]+)\|_{0,2}/g, (m, name) => images[name] ?? m)
+    .replace(/`([^`<\n]+?)\s*<([^>\s]+[^>\s_])>`__?/g, "[$1]($2)");
+}
+
 const readmeName = findFile(/^readme(\.(md|markdown|mdx|rst|txt))?$/i);
 // Windows checkouts often have CRLF line endings; normalise so every check sees the same text.
-const readme = readmeName ? readFileSync(join(repo, readmeName), "utf8").replace(/\r\n/g, "\n") : "";
+const isRst = /\.rst$/i.test(readmeName ?? "");
+const rawReadme = readmeName ? readFileSync(join(repo, readmeName), "utf8").replace(/\r\n/g, "\n") : "";
+const readme = isRst ? rstToMarkdown(rawReadme) : rawReadme;
 const lines = readme.split(/\r?\n/);
 const head = (n) => lines.slice(0, n).join("\n");
 
@@ -54,13 +107,15 @@ const head = (n) => lines.slice(0, n).join("\n");
 const prose = readme.replace(/```[\s\S]*?```/g, "").replace(/<!--[\s\S]*?-->/g, "");
 const words = prose.split(/\s+/).filter((w) => /\w/.test(w)).length;
 const headings = [...readme.matchAll(/^#{1,4}\s+(.+)$/gm)].map((m) => m[1].toLowerCase());
-if (/\.rst$/i.test(readmeName ?? "")) {
+const rstTitles = new Set(); // line numbers of underlined headings
+if (isRst) {
   for (let i = 1; i < lines.length; i++) {
     const underline = lines[i].trimEnd();
     if (!/^([=~^"'*-])\1*$/.test(underline)) continue;
     const title = lines[i - 1].trimEnd();
     if (/^\S/.test(title) && underline.length >= [...title].length) {
       headings.push(title.toLowerCase());
+      rstTitles.add(i - 1);
     }
   }
 }
@@ -81,8 +136,8 @@ check("readme", 5, "README exists", () =>
 check("one_liner", 8, "Clear one-liner near the top", () => {
   if (!readme) return { status: "fail", fix: "Write a one-line pitch under the title." };
   // first prose line in the first 30 lines that is not a heading/badge/image/html
-  const candidate = lines.slice(0, 30).map((l) => l.trim()).find((l) =>
-    l && !l.startsWith("#") && !/^(\[!\[|!\[|<|\||```|---|===)/.test(l) && /[a-zа-я]{3,}/i.test(l));
+  const candidate = lines.slice(0, 30).map((l) => l.trim()).find((l, i) =>
+    l && !rstTitles.has(i) && !l.startsWith("#") && !/^(\[!\[|!\[|<|\||```|---|===)/.test(l) && /[a-zа-я]{3,}/i.test(l));
   if (!candidate) return { status: "fail", fix: "Add a bold one-liner (≤ 12 words) right under the title." };
   const plain = candidate.replace(/<[^>]*>/g, "").replace(/[*_`>]/g, "").replace(/\s+/g, " ").trim();
   const n = plain.split(/\s+/).length;
@@ -99,15 +154,16 @@ check("visual", 15, "Demo GIF / image / video above the fold", () => {
   const isSmall = (match, rest) => /^<img/i.test(match) &&
     [...(rest.match(/^<img[^>]*>/i)?.[0] ?? "").matchAll(/\s(?:width|height)=["']?(\d+)(?:px)?["'\s/>]/gi)].some((m) => Number(m[1]) <= 200);
   // ignore badge-only images (shields etc.)
-  const imgs = [...top.matchAll(/(?:!\[[^\]]*\]\(([^)]+)\)|<img[^>]+src=["']([^"']+)["']|<video[^>]+src=["']([^"']+)["'])/gi)]
-    .map((m) => ({ url: m[1] || m[2] || m[3] || "", small: isSmall(m[0], top.slice(m.index)) }))
-    .filter(({ url: u }) => !/shields\.io|badge|badgen|img\.shields|actions\/workflows|codecov|npmjs\.com\/badge/i.test(u));
+  const isBadge = /shields\.io|badge|badgen|actions\/workflows|codecov|coveralls|travis-ci|appveyor|circleci|sloc\.xyz|readthedocs\.org\/projects/i;
+  const imagesIn = (text) => [...text.matchAll(/(?:!\[[^\]]*\]\(([^)]+)\)|<img[^>]+src=["']([^"']+)["']|<video[^>]+src=["']([^"']+)["'])/gi)]
+    .map((m) => ({ url: m[1] || m[2] || m[3] || "", small: isSmall(m[0], text.slice(m.index)) }))
+    .filter(({ url }) => !isBadge.test(url));
+  const imgs = imagesIn(top);
   const demos = imgs.filter(({ url, small }) => !small && !/logo|icon|banner|header|wordmark/i.test(url));
   if (demos.length) return { status: "pass", note: demos[0].url };
   if (imgs.length) return { status: "warn", score: 0.5, note: imgs[0].url, fix: "A logo isn't a demo — add a GIF/screenshot of the tool in action under the logo." };
   if (media.test(top) && /user-attachments/.test(top)) return { status: "pass" };
-  const anyLater = /!\[[^\]]*\]\((?![^)]*shields)[^)]+\)|<img\s/i.test(readme);
-  return anyLater
+  return imagesIn(readme).length
     ? { status: "warn", score: 0.4, fix: "Move the demo GIF/screenshot into the first screen (top ~25 lines)." }
     : { status: "fail", fix: "Add a 10–20 s demo GIF or hero screenshot right under the one-liner." };
 });

@@ -4,6 +4,8 @@
 //
 //   node scripts/test.mjs
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -33,6 +35,37 @@ for (const { label, dir, score } of cases) {
     console.log(`ok ${label}: score ${result.score}, partial ${result.partial}`);
   }
 }
+
+// reStructuredText: the pitch, the install command and the demo are found, a badge is not a demo.
+const rst = (image) => `|badge|
+
+jsonpeek
+========
+
+.. |badge| image:: https://travis-ci.org/you/jsonpeek.svg
+   :target: https://example.com
+
+See the shape of any JSON file.
+
+.. image:: ${image}
+   :alt: demo
+
+.. code-block:: bash
+
+    pip install jsonpeek
+`;
+const tmp = mkdtempSync(join(tmpdir(), "launchscore-"));
+try {
+  for (const [image, visual] of [["https://example.com/demo.gif", "pass"], ["https://coveralls.io/x.svg", "fail"]]) {
+    writeFileSync(join(tmp, "README.rst"), rst(image));
+    const { checks } = JSON.parse(execFileSync(process.execPath, [audit, tmp, "--json", "--no-write"], { encoding: "utf8" }));
+    const get = (id) => checks.find((c) => c.id === id);
+    const got = [get("visual").status, get("quickstart").status, get("one_liner").note].join(" | ");
+    const want = `${visual} | pass | "See the shape of any JSON file."`;
+    if (got === want) console.log(`ok rst: ${got}`);
+    else { failed = true; console.error(`FAIL rst: ${got}, expected ${want}`); }
+  }
+} finally { rmSync(tmp, { recursive: true, force: true }); }
 
 if (failed) process.exit(1);
 console.log("smoke test passed");

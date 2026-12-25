@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Audit: `README.rst` code blocks, images and links are read like their Markdown versions, and the title is no longer taken for the one-liner. Python projects used to lose points for a quick start and demo they had.
+- Audit: Travis, Coveralls, AppVeyor, CircleCI and similar badges no longer count as an image.
 - Channels: a dev.to / Hashnode tutorial outline (#13, thanks @gardemia-desing).
 - Channels: dev.to's rules for AI-assisted articles (say that AI helped, no promotion) and Hashnode's rules on AI and self-promotion.
 
