@@ -232,3 +232,20 @@ Issues and PRs are welcome — especially <specific feedback wanted>.
 
 <dev.to requires this if AI helped: "This article was written with the help of AI.">
 ```
+### Product Hunt first comment
+
+Fill in every `<…>`; post it as the maker's first comment within 5 minutes of launch.
+
+```
+Hey Product Hunt, I'm <maker name>, the maker of <name>.
+
+I built <name> because <the problem you kept hitting, in one or two sentences>.
+
+<name> helps <who it is for> to <the main outcome>. The part I am most proud of is <the standout feature or idea>.
+
+It is <free, open source, or pricing note>, and you can try it here: <link>.
+
+I would love your honest feedback, especially on <the one question you most want answered>. I will be here all day replying to comments.
+
+Thank you for checking it out.
+```
