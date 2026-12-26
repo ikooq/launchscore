@@ -6,6 +6,10 @@ Thanks for helping! Most useful contributions, in order:
 2. **Audit checks** — new checks in `skills/launchscore/scripts/audit.mjs`. Keep it zero-dependency and explain the weight you chose.
 3. **Real launch results** — before/after Launch Score and what happened. Open an issue with the `launch-report` label.
 
+## Taking an issue
+
+Comment on the issue first and wait to be assigned. An assigned issue is yours for 5 days; after that someone else may take it. Please don't open a PR for an issue assigned to someone else.
+
 ## Dev
 
 ```bash
